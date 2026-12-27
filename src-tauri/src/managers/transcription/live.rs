@@ -3,12 +3,14 @@
 
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use log::{debug, error, info};
 use transcribe_cpp::StreamOptions;
 
 use super::chunked::{ChunkSetup, ChunkedDecode, PendingSetup};
 use super::policy::LiveDecode;
+use super::preview::PreviewClock;
 use super::{
     emit_stream_text, join_chunks, lock_perf, PreviewScript, RunOutcome, RunSetup,
     StreamFinalizeReply, StreamPerf, TranscriptionManager,
@@ -25,8 +27,17 @@ pub(super) struct LiveSession<'a> {
 enum LiveDecoder<'a> {
     /// With the run setup its result finishes with.
     Stream(StreamSession<'a>, Box<RunSetup>),
+    Chunked(ChunkSession<'a>),
+}
+
+/// Chunks decoded as the recording goes, and previews of their text.
+struct ChunkSession<'a> {
     /// Its setup is resolved by its first chunk.
-    Chunked(Box<ChunkedDecode<'a>>),
+    chunks: Box<ChunkedDecode<'a>>,
+    /// When to preview, while previews are on.
+    preview: Option<PreviewClock>,
+    /// The chunks are only for previews, not the result.
+    preview_only: bool,
 }
 
 /// A decoded text and the language the model detected in it, if any.
@@ -58,10 +69,14 @@ impl<'a> LiveSession<'a> {
                 let stream = StreamSession::begin(tm, info, &settings, &setup, model_id)?;
                 LiveDecoder::Stream(stream, Box::new(setup))
             }
-            LiveDecode::Chunked => {
-                info!("Live long-form chunking started (model '{}')", model_id);
+            LiveDecode::Chunked | LiveDecode::Preview => {
+                info!("Live {:?} decode started (model '{}')", mode, model_id);
                 let backend = settings.vad_backend;
-                LiveDecoder::Chunked(Box::new(ChunkedDecode::new(
+                let preview = settings.previews_live_text().then(|| {
+                    tm.stream_active.store(true, Ordering::Release);
+                    PreviewClock::new(Instant::now())
+                });
+                let chunks = ChunkedDecode::new(
                     tm,
                     tm.engine.cancel_mark(),
                     ChunkSetup::Pending(Box::new(PendingSetup {
@@ -71,7 +86,12 @@ impl<'a> LiveSession<'a> {
                     })),
                     model_id,
                     backend,
-                )))
+                );
+                LiveDecoder::Chunked(ChunkSession {
+                    chunks: Box::new(chunks),
+                    preview,
+                    preview_only: mode == LiveDecode::Preview,
+                })
             }
         };
         Some(Self { decoder })
@@ -80,13 +100,61 @@ impl<'a> LiveSession<'a> {
     pub(super) fn feed(&mut self, pcm: Vec<f32>) {
         match &mut self.decoder {
             LiveDecoder::Stream(stream, _) => stream.feed(pcm),
-            LiveDecoder::Chunked(chunks) => chunks.push(pcm),
+            // Without a preview to show, there is nothing left to decode for.
+            LiveDecoder::Chunked(session) if session.preview_only && session.preview.is_none() => {}
+            LiveDecoder::Chunked(session) => session.chunks.push(pcm),
         }
+    }
+
+    /// How long until [`preview`](Self::preview) has something to do, zero
+    /// when it does now; `None` until more audio is fed. A stream shows its
+    /// text by itself.
+    pub(super) fn preview_due_in(&self) -> Option<Duration> {
+        let LiveDecoder::Chunked(ChunkSession {
+            chunks,
+            preview: Some(clock),
+            ..
+        }) = &self.decoder
+        else {
+            return None;
+        };
+        if chunks.failed() {
+            return None;
+        }
+        clock.due_in(Instant::now(), chunks.samples(), chunks.pending_samples())
+    }
+
+    /// Shows the text of the audio fed so far.
+    pub(super) fn preview(&mut self) {
+        let LiveDecoder::Chunked(session) = &mut self.decoder else {
+            return;
+        };
+        let Some(clock) = &mut session.preview else {
+            return;
+        };
+        let started = Instant::now();
+        let result = session.chunks.preview();
+        clock.ran(started, Instant::now(), session.chunks.samples());
+        // Only the display stops here; the recording is still transcribed.
+        match result {
+            Ok(()) if clock.keeps_up() => return,
+            Ok(()) => info!("Live previews stopped: this machine is too slow for them"),
+            Err(e) => info!("Live previews stopped: {}", e),
+        }
+        clock.log(session.chunks.samples());
+        session.preview = None;
     }
 
     /// The live result; `None` to transcribe the recording in batch instead.
     /// `recorded_samples` is the whole recording's length.
     pub(super) fn finish(self, recorded_samples: usize) -> StreamFinalizeReply {
+        if let LiveDecoder::Chunked(ChunkSession {
+            preview: Some(clock),
+            ..
+        }) = &self.decoder
+        {
+            clock.log(recorded_samples);
+        }
         match self.decoder {
             LiveDecoder::Stream(stream, setup) => {
                 Ok(stream
@@ -97,7 +165,8 @@ impl<'a> LiveSession<'a> {
                         model_detected_language,
                     }))
             }
-            LiveDecoder::Chunked(chunks) => finish_chunks(*chunks, recorded_samples),
+            LiveDecoder::Chunked(session) if session.preview_only => Ok(None),
+            LiveDecoder::Chunked(session) => finish_chunks(*session.chunks, recorded_samples),
         }
     }
 }

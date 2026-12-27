@@ -481,6 +481,10 @@
         "label": "Biarkan Mikrofon Tetap Aktif di Antara Transkripsi",
         "description": "Membiarkan aliran mikrofon tetap terbuka selama 30 detik setelah perekaman berhenti untuk mengurangi latensi pada transkripsi beruntun. Dapat menurunkan kualitas audio Bluetooth saat aktif."
       },
+      "liveTextAllModels": {
+        "label": "Teks Langsung untuk Semua Model",
+        "description": "Dengan overlay Waktu Nyata, teks juga ditampilkan saat Anda berbicara untuk model tanpa streaming, dengan mentranskripsikan audio terbaru berulang kali. Menggunakan lebih banyak daya saat merekam. Teks akhir tidak berubah."
+      },
       "airpodsMode": {
         "label": "Mode AirPods",
         "description": "Secara otomatis mengalihkan AirPods ke Mac untuk transkripsi saat iPhone sedang memutar audio. Tanpa ini, rekaman bisa jadi senyap."

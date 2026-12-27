@@ -481,6 +481,10 @@
         "label": "Håll mikrofonen öppen mellan transkriptioner",
         "description": "Håller mikrofonströmmen öppen i 30 sekunder efter att inspelningen avslutats, vilket minskar latensen för transkriptioner efter varandra. Kan försämra Bluetooth-ljudkvaliteten medan den är aktiv."
       },
+      "liveTextAllModels": {
+        "label": "Livetext för alla modeller",
+        "description": "Med överlägget ”Live” visas text medan du talar även för modeller utan streaming, genom att det senaste ljudet transkriberas om och om igen. Drar mer ström under inspelning. Den slutliga texten ändras inte."
+      },
       "airpodsMode": {
         "label": "AirPods-läge",
         "description": "Växlar automatiskt AirPods till Mac:en för transkribering när en iPhone spelar upp ljud. Utan detta kan inspelningar bli helt tysta."

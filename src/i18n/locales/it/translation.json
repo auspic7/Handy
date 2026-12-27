@@ -481,6 +481,10 @@
         "label": "Mantieni il microfono aperto tra le trascrizioni",
         "description": "Mantiene lo stream del microfono aperto per 30 secondi dopo l'arresto della registrazione, riducendo la latenza per trascrizioni consecutive. Potrebbe degradare la qualità audio Bluetooth."
       },
+      "liveTextAllModels": {
+        "label": "Testo in tempo reale per tutti i modelli",
+        "description": "Con l'overlay 'In tempo reale', mostra il testo mentre parli anche per i modelli senza streaming, trascrivendo più volte l'audio più recente. Consuma più energia durante la registrazione. Il testo finale non cambia."
+      },
       "airpodsMode": {
         "label": "Modalità AirPods",
         "description": "Passa automaticamente gli AirPods al Mac per la trascrizione quando un iPhone sta riproducendo audio. Senza questa opzione le registrazioni possono risultare mute."

@@ -481,6 +481,10 @@
         "label": "Giữ micro mở giữa các lần phiên âm",
         "description": "Giữ luồng micro mở trong 30 giây sau khi dừng ghi âm, giảm độ trễ khi phiên âm liên tiếp. Có thể làm giảm chất lượng âm thanh Bluetooth khi đang hoạt động."
       },
+      "liveTextAllModels": {
+        "label": "Văn bản trực tiếp cho mọi mô hình",
+        "description": "Với lớp phủ 'Trực tiếp', cũng hiển thị văn bản khi bạn nói đối với các mô hình không hỗ trợ truyền trực tiếp, bằng cách liên tục phiên âm lại phần âm thanh mới nhất. Tốn nhiều điện năng hơn khi ghi âm. Văn bản cuối cùng không thay đổi."
+      },
       "airpodsMode": {
         "label": "Chế độ AirPods",
         "description": "Tự động chuyển AirPods sang máy Mac để phiên âm khi iPhone đang phát âm thanh. Nếu không, bản ghi có thể bị im lặng."

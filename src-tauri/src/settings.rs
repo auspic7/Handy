@@ -572,6 +572,11 @@ pub struct AppSettings {
     /// `overlay_position` (position `none` → style `None`).
     #[serde(default = "default_overlay_style")]
     pub overlay_style: OverlayStyle,
+    /// Experimental: the Live overlay also shows text for models that can't
+    /// stream, by decoding the latest audio again and again. Off by default
+    /// because it costs compute while recording.
+    #[serde(default)]
+    pub live_text_all_models: bool,
 }
 
 fn default_model() -> String {
@@ -1076,6 +1081,7 @@ pub fn get_default_settings() -> AppSettings {
         language_detection: LanguageDetectionMode::default(),
         language_detection_window_secs: default_language_detection_window_secs(),
         overlay_style: default_overlay_style(),
+        live_text_all_models: false,
     }
 }
 
@@ -1090,6 +1096,12 @@ impl Default for AppSettings {
 pub const LANGUAGE_DETECTION_WINDOW_SECS: std::ops::RangeInclusive<u32> = 2..=30;
 
 impl AppSettings {
+    /// Whether the overlay shows previews of the text for models that can't
+    /// stream.
+    pub fn previews_live_text(&self) -> bool {
+        self.live_text_all_models && self.overlay_style == OverlayStyle::Live
+    }
+
     /// Samples (16 kHz) of speech the language detector hears.
     pub fn language_detection_window_samples(&self) -> usize {
         let (min, max) = LANGUAGE_DETECTION_WINDOW_SECS.into_inner();
@@ -1679,6 +1691,7 @@ mod tests {
             settings.long_form_chunking,
             "chunking is on for settings saved before it existed"
         );
+        assert!(!settings.previews_live_text(), "previews are opt-in");
 
         // The 0.1 integer device index is cleared once for transcribe.cpp 0.2.
         // Without an exact device, the retired generic GPU choice becomes Auto.

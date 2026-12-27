@@ -481,6 +481,10 @@
         "label": "Transkripsiyonlar Arasında Mikrofonu Açık Tut",
         "description": "Kayıt durdurulduktan sonra mikrofon akışını 30 saniye açık tutar, ardışık transkripsiyonlarda gecikmeyi azaltır. Etkinken Bluetooth ses kalitesini düşürebilir."
       },
+      "liveTextAllModels": {
+        "label": "Tüm Modeller İçin Canlı Metin",
+        "description": "'Canlı' ekran katmanında, akış desteği olmayan modellerde de en son sesi tekrar tekrar yazıya dökerek siz konuşurken metni gösterir. Kayıt sırasında daha fazla güç kullanır. Nihai metin değişmez."
+      },
       "airpodsMode": {
         "label": "AirPods Modu",
         "description": "Bir iPhone ses çalarken yazıya dökme için AirPods'u otomatik olarak Mac'e geçirir. Bu olmadan kayıtlar sessiz çıkabilir."

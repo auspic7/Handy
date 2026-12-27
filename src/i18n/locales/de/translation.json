@@ -481,6 +481,10 @@
         "label": "Mikrofon zwischen Transkriptionen offen halten",
         "description": "Hält den Mikrofon-Stream nach dem Aufnahmestopp 30 Sekunden lang offen, um die Latenz bei aufeinanderfolgenden Transkriptionen zu verringern. Kann die Bluetooth-Audioqualität beeinträchtigen."
       },
+      "liveTextAllModels": {
+        "label": "Live-Text für alle Modelle",
+        "description": "Zeigt im Overlay „Live“ auch bei Modellen ohne Streaming Text an, während du sprichst, indem das neueste Audio immer wieder transkribiert wird. Verbraucht während der Aufnahme mehr Strom. Der endgültige Text ändert sich nicht."
+      },
       "airpodsMode": {
         "label": "AirPods-Modus",
         "description": "Schaltet AirPods für die Transkription automatisch auf den Mac um, wenn ein iPhone Audio wiedergibt. Andernfalls können Aufnahmen stumm bleiben."

@@ -6,12 +6,12 @@ use std::time::Instant;
 use log::info;
 use transcribe_cpp::Transcript;
 
-use super::{RunSetup, TranscriptionManager};
-use crate::audio_toolkit::chunking::Chunker;
+use super::{emit_stream_text, PreviewScript, RunSetup, TranscriptionManager};
+use crate::audio_toolkit::chunking::{join_transcripts, Chunker};
 use crate::engine_supervisor::{CancelMark, EngineError, LoadedInfo};
 use crate::language_detection::Plan;
 use crate::managers::audio::create_detector;
-use crate::settings::{AppSettings, VadBackend};
+use crate::settings::{get_settings, AppSettings, VadBackend};
 
 /// How a chunked decode's runs are set up: known up front (a whole clip), or
 /// once the first chunk's audio can pick the language (a live recording).
@@ -51,6 +51,9 @@ pub(super) struct ChunkedDecode<'a> {
     model_id: String,
     chunker: Chunker,
     transcripts: Vec<Transcript>,
+    /// What previews run with until the first chunk settles the setup, once
+    /// they have heard all the speech that picks the language.
+    preview_setup: Option<RunSetup>,
     /// The first run that failed or was cancelled; nothing more is decoded
     /// after it.
     failure: Option<EngineError>,
@@ -73,6 +76,7 @@ impl<'a> ChunkedDecode<'a> {
             model_id: model_id.to_string(),
             chunker: Chunker::new(Box::new(move || create_detector(backend, &app_handle))),
             transcripts: Vec::new(),
+            preview_setup: None,
             failure: None,
         }
     }
@@ -114,6 +118,48 @@ impl<'a> ChunkedDecode<'a> {
         }
         let chunks = self.chunker.push(pcm);
         self.decode(chunks);
+    }
+
+    /// How much audio is not in a chunk yet.
+    pub(super) fn pending_samples(&self) -> usize {
+        self.chunker.pending().len()
+    }
+
+    /// Shows the text so far in the overlay: the decoded chunks, and a throwaway
+    /// decode of the audio after them. The result is unaffected.
+    pub(super) fn preview(&mut self) -> Result<(), EngineError> {
+        let setup = self.preview_setup();
+        let pending = self.chunker.pending().to_vec();
+        let rest = self
+            .tm
+            .run_batch(self.mark, pending, &setup.run_options, &self.model_id)?;
+        let decoded: Vec<&str> = self.transcripts.iter().map(|t| t.text.as_str()).collect();
+        let settings = get_settings(&self.tm.app_handle);
+        let language = setup.output_language(&settings, rest.language.clone());
+        let (committed, tentative) = PreviewScript::new(settings.chinese_script, &language)
+            .convert(&join_transcripts(&decoded), rest.text.trim());
+        emit_stream_text(&self.tm.app_handle, &committed, &tentative);
+        Ok(())
+    }
+
+    fn preview_setup(&mut self) -> RunSetup {
+        let pending = match &self.setup {
+            ChunkSetup::Ready(setup) => return (**setup).clone(),
+            ChunkSetup::Pending(pending) => pending,
+        };
+        if let Some(setup) = &self.preview_setup {
+            return setup.clone();
+        }
+        let audio = self.chunker.pending();
+        let setup = self
+            .tm
+            .setup_for(&pending.info, &pending.settings, &pending.plan, audio);
+        // The recording keeps some silence, so allow for twice the window.
+        let settled = 2 * pending.settings.language_detection_window_samples();
+        if !pending.plan.detects() || audio.len() >= settled {
+            self.preview_setup = Some(setup.clone());
+        }
+        setup
     }
 
     /// Decodes what is left. Every chunk's transcript in order and the setup

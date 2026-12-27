@@ -481,6 +481,10 @@
         "label": "在转录之间保持麦克风开启",
         "description": "录音停止后保持麦克风流开启30秒，减少连续转录时的延迟。激活时可能会降低蓝牙音频质量。"
       },
+      "liveTextAllModels": {
+        "label": "为所有模型显示实时文本",
+        "description": "使用「实时」悬浮窗时，不支持流式的模型也会通过反复转录最近的音频，在您说话时显示文本。录音期间耗电更多。最终文本不变。"
+      },
       "airpodsMode": {
         "label": "AirPods 模式",
         "description": "当 iPhone 正在播放音频时，自动将 AirPods 切换到 Mac 进行转录。否则录音可能是静音的。"

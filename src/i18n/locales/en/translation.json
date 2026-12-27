@@ -481,6 +481,10 @@
         "label": "Keep Mic Open Between Transcriptions",
         "description": "Keeps the microphone stream open for 30 seconds after recording stops, reducing latency for back-to-back transcriptions. May degrade Bluetooth audio quality while active."
       },
+      "liveTextAllModels": {
+        "label": "Live Text for Every Model",
+        "description": "With the Live overlay, also shows text as you speak for models that don't support streaming, by transcribing the latest audio again and again. Uses more power while recording. The final text doesn't change."
+      },
       "airpodsMode": {
         "label": "AirPods Mode",
         "description": "Automatically switches AirPods to the Mac for transcription when an iPhone is playing audio. Without this, recordings can come back silent."

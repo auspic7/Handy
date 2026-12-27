@@ -39,6 +39,7 @@ mod chunked;
 mod job;
 mod live;
 pub mod policy;
+mod preview;
 
 pub use job::ChunkControl;
 
@@ -886,9 +887,11 @@ impl TranscriptionManager {
             caps.supports_translate,
             caps.languages,
         );
+        let settings = get_settings(&self.app_handle);
         let mode = live_decode(
             ModelTraits::of(&info),
-            get_settings(&self.app_handle).long_form_chunking,
+            settings.long_form_chunking,
+            settings.previews_live_text(),
         );
         let Some(mut session) = LiveSession::begin(self, mode, &info, &model_id) else {
             // Nothing to decode live: the recording is transcribed in batch.
@@ -898,7 +901,7 @@ impl TranscriptionManager {
         };
         self.touch_activity();
 
-        while let Ok(cmd) = rx.recv() {
+        while let Some(cmd) = next_command(&rx, &mut session) {
             match cmd {
                 StreamCmd::Feed(pcm) => {
                     // Audio queued ahead of a cancel is dropped, not decoded.
@@ -979,22 +982,28 @@ impl TranscriptionManager {
     /// Transcribe a whole clip in batch: a re-transcribed history entry, or
     /// a file from the CLI.
     pub fn transcribe(&self, audio: Vec<f32>) -> Result<String> {
-        Ok(self.complete(Instant::now(), audio, None)?.text)
+        let mark = self.engine.cancel_mark();
+        Ok(self.complete(Instant::now(), mark, audio, None)?.text)
     }
 
     /// Transcribe a finished recording: what its live decode produced, or a
     /// batch run of the whole recording when there is no live result.
     pub fn transcribe_recording(&self, samples: Vec<f32>) -> Result<Transcription> {
         let started = Instant::now();
+        // Taken first: a cancel while the live decode ends (it may be busy with
+        // a preview) also stops the batch run.
+        let mark = self.engine.cancel_mark();
         let live = self.finalize_live(samples.len())?;
-        self.complete(started, samples, live)
+        self.complete(started, mark, samples, live)
     }
 
     /// The final text of one transcription, from its live result or else a
-    /// batch run of `audio`. Every transcription finishes here.
+    /// batch run of `audio`, which any cancel since `mark` stops. Every
+    /// transcription finishes here.
     fn complete(
         &self,
         started: Instant,
+        mark: CancelMark,
         audio: Vec<f32>,
         live: Option<RunOutcome>,
     ) -> Result<Transcription> {
@@ -1018,7 +1027,7 @@ impl TranscriptionManager {
 
         let outcome = match live {
             Some(outcome) => outcome,
-            None => self.decode_batch(audio)?,
+            None => self.decode_batch(mark, audio)?,
         };
         let settings = get_settings(&self.app_handle);
         let language = outcome
@@ -1060,11 +1069,9 @@ impl TranscriptionManager {
     }
 
     /// Decode a whole clip with the loaded model, loading it first if a load
-    /// is under way.
-    fn decode_batch(&self, audio: Vec<f32>) -> Result<RunOutcome> {
-        // A cancel from here on (during the model-load wait or chunk planning
-        // included) stops every run of this transcription.
-        let mark = self.engine.cancel_mark();
+    /// is under way. A cancel since `mark` (during the model-load wait or chunk
+    /// planning included) stops every run of this transcription.
+    fn decode_batch(&self, mark: CancelMark, audio: Vec<f32>) -> Result<RunOutcome> {
         self.touch_activity();
         let batch = self.batch_context(&audio)?;
         self.transcribe_cpp(mark, batch, audio)
@@ -1280,6 +1287,7 @@ fn finish_text(outcome: RunOutcome, settings: &AppSettings) -> String {
 
 /// How every run of one transcription (each chunk, or a whole clip) is
 /// configured on the loaded model, and what post-processing needs to know.
+#[derive(Clone)]
 struct RunSetup {
     run_options: RunOptions,
     /// The language every run uses, and how it was chosen.
@@ -1428,6 +1436,28 @@ fn agreed_language(transcripts: &[Transcript]) -> Option<String> {
         .next()
         .flatten()
         .filter(|first| detected.all(|language| language.as_ref() == Some(first)))
+}
+
+/// The next command, showing previews while none is queued: a preview never
+/// delays audio or a finalize that is already waiting. `None` once the channel
+/// closes.
+fn next_command(rx: &mpsc::Receiver<StreamCmd>, session: &mut LiveSession) -> Option<StreamCmd> {
+    loop {
+        match rx.try_recv() {
+            Ok(cmd) => return Some(cmd),
+            Err(mpsc::TryRecvError::Disconnected) => return None,
+            Err(mpsc::TryRecvError::Empty) => {}
+        }
+        match session.preview_due_in() {
+            None => return rx.recv().ok(),
+            Some(Duration::ZERO) => session.preview(),
+            Some(wait) => match rx.recv_timeout(wait) {
+                Ok(cmd) => return Some(cmd),
+                Err(mpsc::RecvTimeoutError::Timeout) => {}
+                Err(mpsc::RecvTimeoutError::Disconnected) => return None,
+            },
+        }
+    }
 }
 
 fn emit_stream_text(app_handle: &AppHandle, committed: &str, tentative: &str) {

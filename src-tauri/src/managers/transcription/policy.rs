@@ -31,6 +31,9 @@ pub enum LiveDecode {
     /// Long audio is cut at pauses and each chunk decoded once its cut is
     /// certain.
     Chunked,
+    /// Decoded only to show its text; the recording is then decoded in batch,
+    /// as with `None`.
+    Preview,
     /// Nothing until the recording stops; then it is decoded in batch.
     None,
 }
@@ -47,12 +50,15 @@ pub enum BatchDecode {
 }
 
 /// Streaming wins: a streaming model handles long audio itself. Otherwise
-/// long audio is chunked unless the model keeps its accuracy on it.
-pub fn live_decode(model: ModelTraits, long_form_chunking: bool) -> LiveDecode {
+/// long audio is chunked unless the model keeps its accuracy on it. What is
+/// left is decoded live only for `previews`.
+pub fn live_decode(model: ModelTraits, long_form_chunking: bool, previews: bool) -> LiveDecode {
     if model.streaming {
         LiveDecode::Stream
     } else if long_form_chunking && !model.long_form {
         LiveDecode::Chunked
+    } else if previews {
+        LiveDecode::Preview
     } else {
         LiveDecode::None
     }
@@ -65,5 +71,36 @@ pub fn batch_decode(model: ModelTraits, long_form_chunking: bool) -> BatchDecode
         BatchDecode::Chunked
     } else {
         BatchDecode::Whole
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const PLAIN: ModelTraits = ModelTraits {
+        streaming: false,
+        long_form: false,
+    };
+    const LONG_FORM: ModelTraits = ModelTraits {
+        streaming: false,
+        long_form: true,
+    };
+    const STREAMING: ModelTraits = ModelTraits {
+        streaming: true,
+        long_form: false,
+    };
+
+    #[test]
+    fn previews_only_change_what_was_not_decoded_live() {
+        for (model, chunking, without, with) in [
+            (STREAMING, true, LiveDecode::Stream, LiveDecode::Stream),
+            (PLAIN, true, LiveDecode::Chunked, LiveDecode::Chunked),
+            (PLAIN, false, LiveDecode::None, LiveDecode::Preview),
+            (LONG_FORM, true, LiveDecode::None, LiveDecode::Preview),
+        ] {
+            assert_eq!(live_decode(model, chunking, false), without);
+            assert_eq!(live_decode(model, chunking, true), with);
+        }
     }
 }

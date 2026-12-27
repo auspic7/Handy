@@ -481,6 +481,10 @@
         "label": "Microfoon openhouden tussen transcripties",
         "description": "Houdt de microfoonstream tot 30 seconden open nadat een opname stopt. Dit vermindert de vertraging bij opeenvolgende opnames, maar kan de Bluetooth-audiokwaliteit tijdelijk verminderen."
       },
+      "liveTextAllModels": {
+        "label": "Live tekst voor alle modellen",
+        "description": "Toont met de overlay 'Live' ook tekst tijdens het spreken voor modellen zonder streaming, door de nieuwste audio steeds opnieuw te transcriberen. Verbruikt meer stroom tijdens het opnemen. De uiteindelijke tekst verandert niet."
+      },
       "airpodsMode": {
         "label": "AirPods-modus",
         "description": "Schakelt AirPods automatisch over naar de Mac voor transcriptie wanneer een iPhone audio afspeelt. Zonder dit kunnen opnamen stil blijven."

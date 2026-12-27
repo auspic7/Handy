@@ -481,6 +481,10 @@
         "label": "Manter microfone aberto entre transcrições",
         "description": "Mantém o fluxo do microfone aberto por 30 segundos após parar a gravação, reduzindo a latência em transcrições consecutivas. Pode degradar a qualidade do áudio Bluetooth enquanto ativo."
       },
+      "liveTextAllModels": {
+        "label": "Texto ao vivo para todos os modelos",
+        "description": "Com a sobreposição 'Ao vivo', também mostra o texto enquanto você fala nos modelos sem streaming, transcrevendo repetidamente o áudio mais recente. Consome mais energia durante a gravação. O texto final não muda."
+      },
       "airpodsMode": {
         "label": "Modo AirPods",
         "description": "Alterna automaticamente os AirPods para o Mac para a transcrição quando um iPhone está a reproduzir áudio. Sem isto, as gravações podem ficar em silêncio."
